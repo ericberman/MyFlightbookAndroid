@@ -981,6 +981,9 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
     }
 
     override fun onClick(v: View) {
+        // mle can be null if a pending flight was just deleted and we're in the middle of finish();
+        // a stray tap (e.g., double-tapping OK on the delete confirmation) can land here.
+        if (mle == null) return
         fromView()
         when (val id = v.id) {
             R.id.btnEngineStartSet -> {
