@@ -758,15 +758,19 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
         if (fIsNewFlight) {
             // ensure that we keep the elapsed time up to date
             updatePausePlayButtonState()
-            mHandlerupdatetimer = Handler(Looper.getMainLooper())
+            stopElapsedTimer()  // never leave an orphaned timer running
+            val handler = Handler(Looper.getMainLooper())
+            mHandlerupdatetimer = handler
             val elapsedTimeTask = object : Runnable {
                 override fun run() {
+                    // view can be gone if we somehow outlived onPause/onDestroyView; stop rather than crash.
+                    if (view == null) return
                     updateElapsedTime()
-                    mHandlerupdatetimer!!.postDelayed(this, 1000)
+                    handler.postDelayed(this, 1000)
                 }
             }
             mUpdateelapsedtimetask = elapsedTimeTask
-            mHandlerupdatetimer!!.postDelayed(elapsedTimeTask, 1000)
+            handler.postDelayed(elapsedTimeTask, 1000)
         }
         setUpGalleryForFlight()
         restoreState()
@@ -804,6 +808,9 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
     override fun onPause() {
         super.onPause()
 
+        // free up some scheduling resources - do this first, regardless of state below.
+        stopElapsedTimer()
+
         // should only happen when we are returning from viewing an existing/queued/pending flight, may have been submitted
         // either way, no need to save this
         if (mle == null) return
@@ -811,11 +818,18 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
         saveCurrentFlight()
         Log.w(MFBConstants.LOG_TAG, String.format("Paused, landings are %d", mle!!.cLandings))
         saveState()
+    }
 
-        // free up some scheduling resources.
-        if (mHandlerupdatetimer != null) mHandlerupdatetimer!!.removeCallbacks(
-            mUpdateelapsedtimetask!!
-        )
+    private fun stopElapsedTimer() {
+        val t = mUpdateelapsedtimetask
+        if (t != null) mHandlerupdatetimer?.removeCallbacks(t)
+        mUpdateelapsedtimetask = null
+        mHandlerupdatetimer = null
+    }
+
+    override fun onDestroyView() {
+        stopElapsedTimer()
+        super.onDestroyView()
     }
 
     private fun restoreState() {
@@ -1879,9 +1893,11 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
         // pause/play should only be visible on ground with engine running (or flight start known but engine end unknown)
         if (mle == null)    // should never happen!
             return
+        if (ib == null)     // view has been destroyed
+            return
         val fShowPausePlay =
             !MFBLocation.IsFlying && (mle!!.isKnownEngineStart || mle!!.isKnownFlightStart) && !mle!!.isKnownEngineEnd
-        ib!!.visibility = if (fShowPausePlay) View.VISIBLE else View.INVISIBLE
+        ib.visibility = if (fShowPausePlay) View.VISIBLE else View.INVISIBLE
         val txtElapsed = findViewById(R.id.txtElapsedTime) as TextView?
         if (txtElapsed != null) {
             var dtTotal: Long
