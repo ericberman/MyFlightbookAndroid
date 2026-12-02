@@ -31,7 +31,6 @@ import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.content.res.Configuration
 import android.content.res.Resources
-import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteReadOnlyDatabaseException
 import android.graphics.Color
 import android.graphics.drawable.Icon
@@ -153,49 +152,51 @@ class MFBMain : AppCompatActivity(), OnMapsSdkInitializedCallback {
         }
     }
 
+    // The database helpers are process-wide singletons and are deliberately never closed.  Other components
+    // (the GPS service writing LocSamples, background coroutines, other activities) use them independently of this
+    // activity's lifecycle, so closing (or replacing) them here while one of those holds a connection would leave a
+    // second connection pool open on the same file - which shows up as SQLITE_BUSY on "PRAGMA journal_mode" when the
+    // next caller re-opens it.  Android reclaims the connections when the process dies.
     private fun initDB(fRetryOnFailure: Boolean) {
-        var db: SQLiteDatabase? = null
-
-        // set up the sqlite db
-        mDBHelper = DataBaseHelper(
-            this, DataBaseHelper.DB_NAME_MAIN,
-            MFBConstants.DB_VERSION_MAIN
-        )
-        try {
-            mDBHelper!!.createDataBase()
-
-            // force any upgrade.
-            db = mDBHelper!!.writableDatabase
-        } catch (_: Error) {
-            alert(
-                this, getString(R.string.txtError),
-                getString(R.string.errMainDBFailure)
+        if (mDBHelper == null) {
+            val helper = DataBaseHelper(
+                applicationContext, DataBaseHelper.DB_NAME_MAIN,
+                MFBConstants.DB_VERSION_MAIN
             )
-        } catch (_: SQLiteReadOnlyDatabaseException) {
-            // shouldn't happen, but does due to lollipop bug
-            if (fRetryOnFailure) initDB(false)
-        } finally {
-            db?.close()
-            db = null
+            try {
+                helper.createDataBase()
+                helper.writableDatabase // force any upgrade; leave it open.
+                mDBHelper = helper
+            } catch (_: Error) {
+                mDBHelper = helper
+                alert(
+                    this, getString(R.string.txtError),
+                    getString(R.string.errMainDBFailure)
+                )
+            } catch (_: SQLiteReadOnlyDatabaseException) {
+                // shouldn't happen, but does due to lollipop bug
+                if (fRetryOnFailure) initDB(false) else mDBHelper = helper
+            }
         }
-        mDBHelperAirports = DataBaseHelper(
-            this,
-            DataBaseHelper.DB_NAME_AIRPORTS, MFBConstants.DB_VERSION_AIRPORTS
-        )
-        try {
-            mDBHelperAirports!!.createDataBase()
-            // force any upgrade.
-            db = mDBHelperAirports!!.writableDatabase
-        } catch (_: Error) {
-            alert(
-                this, getString(R.string.txtError),
-                getString(R.string.errAirportDBFailure)
+        if (mDBHelperAirports == null) {
+            val helper = DataBaseHelper(
+                applicationContext,
+                DataBaseHelper.DB_NAME_AIRPORTS, MFBConstants.DB_VERSION_AIRPORTS
             )
-        } catch (_: SQLiteReadOnlyDatabaseException) {
-            // shouldn't happen, but does due to lollipop bug
-            if (fRetryOnFailure) initDB(false)
-        } finally {
-            db?.close()
+            try {
+                helper.createDataBase()
+                helper.writableDatabase // force any upgrade; leave it open.
+                mDBHelperAirports = helper
+            } catch (_: Error) {
+                mDBHelperAirports = helper
+                alert(
+                    this, getString(R.string.txtError),
+                    getString(R.string.errAirportDBFailure)
+                )
+            } catch (_: SQLiteReadOnlyDatabaseException) {
+                // shouldn't happen, but does due to lollipop bug
+                if (fRetryOnFailure) initDB(false) else mDBHelperAirports = helper
+            }
         }
     }
 
@@ -604,8 +605,7 @@ class MFBMain : AppCompatActivity(), OnMapsSdkInitializedCallback {
                 .stopListening(this)
         }
 
-        // close the writeable DB, in case it is opened.
-        mDBHelper!!.writableDatabase.close()
+        // Note: do NOT close the DB here - it's shared process-wide (see initDB).
         setDynamicShortcuts()
 
         val appWidgetManager = AppWidgetManager.getInstance(this)
@@ -663,10 +663,7 @@ class MFBMain : AppCompatActivity(), OnMapsSdkInitializedCallback {
 
     override fun onDestroy() {
         super.onDestroy()
-
-        // close the DB's
-        mDBHelper!!.writableDatabase.close()
-        mDBHelperAirports!!.readableDatabase.close()
+        // Note: do NOT close the DB's here - they're shared process-wide (see initDB).
     }
 
     private fun refreshAuthToken(auth : AuthToken) {
