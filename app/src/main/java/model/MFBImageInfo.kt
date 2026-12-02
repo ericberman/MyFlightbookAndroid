@@ -1,7 +1,7 @@
 /*
 	MyFlightbook for Android - provides native access to MyFlightbook
 	pilot's logbook
-    Copyright (C) 2017-2025 MyFlightbook, LLC
+    Copyright (C) 2017-2026 MyFlightbook, LLC
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -115,7 +115,12 @@ class MFBImageInfo : SoapableObject, KvmSerializable, Serializable {
                         100,
                         s
                     )
-                    if (fIsThumbnail) thumbnail = s.toByteArray() else mImgdata = s.toByteArray()
+                    if (fIsThumbnail) {
+                        thumbnail = s.toByteArray()
+                        // Aircraft images are cached in the DB (see AircraftSvc.updateCache) before their thumbnails
+                        // have been downloaded, so persist the thumbnail now that we have it.
+                        if (mPd == PictureDestination.AircraftImage && isLocal()) saveThumbnailToDB()
+                    } else mImgdata = s.toByteArray()
                 } else null
             } catch (e: Exception) {
                 Log.e(MFBConstants.LOG_TAG, Log.getStackTraceString(e))
@@ -263,6 +268,26 @@ class MFBImageInfo : SoapableObject, KvmSerializable, Serializable {
                 MFBConstants.LOG_TAG,
                 "Error adding image: " + e.message + Log.getStackTraceString(e)
             )
+        }
+    }
+
+    /**
+     * If we don't have a thumbnail, pick one up from the cached thumbnails (see cachedAircraftThumbnails), keyed by thumbnail URL
+     */
+    fun adoptCachedThumbnail(cachedThumbs: Map<String, ByteArray>) {
+        if (thumbnail == null || thumbnail!!.isEmpty())
+            thumbnail = cachedThumbs[mURLThumbnail]
+    }
+
+    private fun saveThumbnailToDB() {
+        val th = thumbnail
+        if (th == null || th.isEmpty()) return
+        try {
+            val cv = ContentValues()
+            cv.put("thmbData", th)
+            MFBMain.mDBHelper!!.writableDatabase.update(TABLENAME, cv, "_id = ?", arrayOf(id.toString()))
+        } catch (e: Exception) {
+            Log.e(MFBConstants.LOG_TAG, "Error saving thumbnail: " + e.message)
         }
     }
 
@@ -887,7 +912,7 @@ class MFBImageInfo : SoapableObject, KvmSerializable, Serializable {
             return rgMfbii.toTypedArray()
         }
 
-        // no thumbnail
+        // includes thumbnails (they're small), so that cached aircraft don't need to re-download them.
         @JvmStatic
         val allAircraftImages: Array<MFBImageInfo>
             get() {
@@ -902,9 +927,9 @@ class MFBImageInfo : SoapableObject, KvmSerializable, Serializable {
                             )
                             mfbii.fromCursor(
                                 c,
-                                fGetThumb = false,
+                                fGetThumb = true,
                                 fGetFullImage = false
-                            ) // no thumbnail
+                            )
                             rgMfbii.add(mfbii)
                         }
                     }
@@ -913,6 +938,30 @@ class MFBImageInfo : SoapableObject, KvmSerializable, Serializable {
                 }
                 return rgMfbii.toTypedArray()
             }
+
+        /**
+         * Returns a map of thumbnail URL to thumbnail bytes for all cached aircraft images that have a thumbnail.
+         * Used to carry thumbnails forward when the aircraft cache is rewritten from the server.
+         */
+        @JvmStatic
+        fun cachedAircraftThumbnails(): Map<String, ByteArray> {
+            val map = HashMap<String, ByteArray>()
+            try {
+                MFBMain.mDBHelper!!.readableDatabase.query(
+                    TABLENAME, arrayOf("URLThumbnail", "thmbData"),
+                    "idAircraft > 0 AND thmbData IS NOT NULL", null, null, null, null
+                ).use { c ->
+                    while (c.moveToNext()) {
+                        val url = c.getString(0)
+                        val th = c.getBlob(1)
+                        if (!url.isNullOrEmpty() && th != null && th.isNotEmpty()) map[url] = th
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(MFBConstants.LOG_TAG, "Error getting cached aircraft thumbnails: " + e.message)
+            }
+            return map
+        }
 
         fun getAircraftImagesForId(
             idAircraft: Int,
