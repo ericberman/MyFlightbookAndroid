@@ -13,8 +13,8 @@ android {
         applicationId "com.myflightbook.android"
         minSdk 28
         targetSdk 37
-        versionCode 209
-        versionName "2026.11.01"
+        versionCode 210
+        versionName "2026.12.05 "
     }
 
     bundle {
