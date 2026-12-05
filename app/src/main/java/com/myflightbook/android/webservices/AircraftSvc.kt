@@ -1,7 +1,7 @@
 /*
 	MyFlightbook for Android - provides native access to MyFlightbook
 	pilot's logbook
-    Copyright (C) 2017-2025 MyFlightbook, LLC
+    Copyright (C) 2017-2026 MyFlightbook, LLC
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -146,9 +146,15 @@ class AircraftSvc : MFBSoap() {
         }
 
     private fun updateCache(rgac: Array<Aircraft?>) {
+        // Grab any thumbnails we've already downloaded, since we're about to delete the cached images.
+        val cachedThumbs = MFBImageInfo.cachedAircraftThumbnails()
+
         // note that these calls will close the db, so we do them first.
         val dbc = DBCache()
         dbc.flushCache(TABLENAME, true)
+        // We can blow away ALL aircraft images - if we're here, we were just refreshing, shouldn't be
+        // in the middle of adding a new aircraft image.  Done up front so a failure below can't leave duplicates.
+        deleteCachedAircraftImages(false)
         var fResult = false
 
         // now, we get an open db
@@ -222,16 +228,14 @@ class AircraftSvc : MFBSoap() {
                 }
                 fResult = true
             }
-            // Now the aircraft are saved - save the images.
-            // First, delete any existing aircraft images.
-            // We can blow them all away - if we're here, we were just refreshing, shouldn't be
-            // in the middle of adding a new aircraft image.
-            db.delete(MFBImageInfo.TABLENAME, "idAircraft > 0", null)
-            // We will write the images below (since it opens/closes the db)
         } catch (e: Exception) {
             this.lastError = e.message ?: ""
         }
-        if (fResult) dbc.updateCache(TABLENAME)
+        if (!fResult) {
+            ActRecentsWS.m_rgac = null
+            return
+        }
+        dbc.updateCache(TABLENAME)
 
         // now persist each aircraft image.
         for (ac in rgac) {
@@ -239,6 +243,7 @@ class AircraftSvc : MFBSoap() {
                 for (mfbii in ac.aircraftImages!!) {
                     mfbii.setPictureDestination(PictureDestination.AircraftImage)
                     mfbii.targetID = ac.aircraftID.toLong()
+                    mfbii.adoptCachedThumbnail(cachedThumbs)
                     mfbii.toDB()
                 }
             }
@@ -249,6 +254,21 @@ class AircraftSvc : MFBSoap() {
     fun flushCache() {
         val dbc = DBCache()
         dbc.flushCache(TABLENAME, true)
+        deleteCachedAircraftImages(true)
+    }
+
+    // Delete cached aircraft images.  If fServerOnly, only images that are on the server (i.e., were cached from a
+    // refresh) are deleted, leaving any not-yet-uploaded images (empty VirtualPath) intact.
+    private fun deleteCachedAircraftImages(fServerOnly: Boolean) {
+        try {
+            MFBMain.mDBHelper!!.writableDatabase.delete(
+                MFBImageInfo.TABLENAME,
+                if (fServerOnly) "idAircraft > 0 AND VirtualPath IS NOT NULL AND VirtualPath <> ''" else "idAircraft > 0",
+                null
+            )
+        } catch (e: Exception) {
+            Log.e(MFBConstants.LOG_TAG, "Error deleting cached aircraft images: " + e.message)
+        }
     }
 
     private fun readResults(result: SoapObject, fFallbackToCache: Boolean): Array<Aircraft> {
@@ -288,7 +308,7 @@ class AircraftSvc : MFBSoap() {
         val request = setMethod("AircraftMatchingPrefix")
         request.addProperty("szAuthToken", szAuthToken)
         request.addProperty("szPrefix", szPrefix)
-        val result = invoke(c) as SoapObject? ?: return arrayOf()
+        val result = invoke(c) as? SoapObject? ?: return arrayOf()
         val rgAc = ArrayList<Aircraft>()
         for (i in 0 until result.propertyCount) rgAc.add(Aircraft(result.getProperty(i) as SoapObject))
         return rgAc.toTypedArray()
@@ -330,7 +350,7 @@ class AircraftSvc : MFBSoap() {
         request.addProperty("idModel", ac.modelID)
         request.addProperty("idInstanceType", ac.instanceTypeID)
         var rgac: Array<Aircraft>
-        var result: SoapObject? = invoke(c) as SoapObject? ?: return arrayOf()
+        var result: SoapObject? = invoke(c) as? SoapObject? ?: return arrayOf()
         rgac = readResults(result!!, true)
 
         // Find the aircraft that was the one we just uploaded and upload its images
