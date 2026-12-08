@@ -124,7 +124,7 @@ class MFBMain : AppCompatActivity(), OnMapsSdkInitializedCallback {
                 act,
                 MFBSoap(),
                 getString(R.string.telemetryImportProgress),
-                { s ->
+                { s, _ ->
                     try {
                         val t = telemetryFromURL(uri, act)
                         if (t == null) null else importTelemetry(act, t, uri)
@@ -673,7 +673,7 @@ class MFBMain : AppCompatActivity(), OnMapsSdkInitializedCallback {
                 act,
                 auth,
                 null,
-                { s -> s.refreshAuthorization(act) },
+                { s, _ -> s.refreshAuthorization(act) },
                 { _, _ -> }
             )
         }

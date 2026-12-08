@@ -1,7 +1,7 @@
 /*
 	MyFlightbook for Android - provides native access to MyFlightbook
 	pilot's logbook
-    Copyright (C) 2017-2025 MyFlightbook, LLC
+    Copyright (C) 2017-2026 MyFlightbook, LLC
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -47,7 +47,7 @@ internal class DlgSignIn(private val mCallingActivity: FragmentActivity) : Dialo
                 MFBSoap(),
                 c.getString(R.string.prgAircraft),
                 {
-                    s ->
+                    s, _ ->
 
                     AircraftSvc().getAircraftForUser(AuthToken.m_szAuthToken, c)
                     s.mProgress?.notifyProgress(0, c.getString(R.string.prgCPT))
@@ -74,7 +74,7 @@ internal class DlgSignIn(private val mCallingActivity: FragmentActivity) : Dialo
                 act,
                 at,
                 c.getString(R.string.prgSigningIn),
-                { s -> s.authorizeUser(szUser, szPass, sz2FA, c) },
+                { s, _ -> s.authorizeUser(szUser, szPass, sz2FA, c) },
                 { _, result ->
                     if (result!!.authStatus === AuthResult.AuthStatus.TwoFactorCodeRequired) {
                         findViewById<View>(R.id.layout2FA).visibility = View.VISIBLE

@@ -1,7 +1,7 @@
 /*
 	MyFlightbook for Android - provides native access to MyFlightbook
 	pilot's logbook
-    Copyright (C) 2017-2025 MyFlightbook, LLC
+    Copyright (C) 2017-2026 MyFlightbook, LLC
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -57,8 +57,8 @@ class ActFlightQuery : ActMFBForm(), View.OnClickListener, DateTimeUpdate {
         doAsync<CannedQuerySvc, Array<CannedQuery>?>(requireActivity(),
             CannedQuerySvc(),
             null,
-            { s: CannedQuerySvc ->
-                s.getNamedQueriesForUser(AuthToken.m_szAuthToken, requireContext())
+            { s: CannedQuerySvc, ctx ->
+                s.getNamedQueriesForUser(AuthToken.m_szAuthToken, ctx)
             },
             { s: CannedQuerySvc, result: Array<CannedQuery>? ->
                 if (s.lastError.isEmpty()) {
@@ -71,7 +71,7 @@ class ActFlightQuery : ActMFBForm(), View.OnClickListener, DateTimeUpdate {
     private suspend fun addCannedQuery(name : String, fq : FlightQuery) {
         doAsync<CannedQuerySvc, Array<CannedQuery>?>(requireActivity(), CannedQuerySvc(), null,
             {
-                s -> s.addNamedQueryForUser(AuthToken.m_szAuthToken!!, name, fq, requireContext())
+                s, ctx -> s.addNamedQueryForUser(AuthToken.m_szAuthToken!!, name, fq, ctx)
             },
             {
                 s, result ->
@@ -85,7 +85,7 @@ class ActFlightQuery : ActMFBForm(), View.OnClickListener, DateTimeUpdate {
     private suspend fun deleteCannedQuery(fq : CannedQuery) {
         doAsync<CannedQuerySvc, Array<CannedQuery>?>(requireActivity(), CannedQuerySvc(), null,
             {
-                s -> s.deleteNamedQueryForUser(AuthToken.m_szAuthToken!!, fq, requireContext())
+                s, ctx -> s.deleteNamedQueryForUser(AuthToken.m_szAuthToken!!, fq, ctx)
             },
             {
                 s, result ->
@@ -102,8 +102,8 @@ class ActFlightQuery : ActMFBForm(), View.OnClickListener, DateTimeUpdate {
             requireActivity(),
             CustomPropertyTypesSvc(),
             getString(R.string.prgCPT),
-            { s ->
-                s.getCustomPropertyTypes(AuthToken.m_szAuthToken, false, requireContext())
+            { s, ctx ->
+                s.getCustomPropertyTypes(AuthToken.m_szAuthToken, false, ctx)
                 true
             },
             { _, _ ->

@@ -21,6 +21,7 @@ package com.myflightbook.android
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -101,12 +102,12 @@ import androidx.core.content.edit
                 requireActivity(),
                 "", // any non-null object will do
                 null,
-                {
+                { _, ctx ->
                     // Add the image/video to the gallery if necessary (i.e., if from the camera)
                     if (addToGallery) {
                         val f = File(szFileName)
 
-                        MediaScannerConnection.scanFile(context, arrayOf(f.toString()),
+                        MediaScannerConnection.scanFile(ctx, arrayOf(f.toString()),
                             null, null)
                     }
                     val mfbii = MFBImageInfo(gs.getPictureDestination())
@@ -704,11 +705,15 @@ import androidx.core.content.edit
         private const val TEMP_IMG_FILE_NAME = "takenpicture"
 
         //region async tasks
-        suspend fun <T, U> doAsync(
+        suspend fun <T, U>  doAsync(
             callingActivity: Activity,
             service : T,
             progressMsg : String?,
-            inBackground : (service : T) -> U?,
+            // ctx is the application context, captured on the main thread before the work starts.
+            // Use it (never requireContext()/requireActivity()/getString() on the fragment) inside
+            // inBackground: that block runs on Dispatchers.IO, keeps running if the fragment is
+            // detached mid-flight, and the fragment accessors would then throw IllegalStateException.
+            inBackground : (service : T, ctx : Context) -> U?,
             onComplete : (service: T, result : U?) ->Unit,
             progBar : ProgressBar? = null,
             progText : TextView?  = null
@@ -741,8 +746,9 @@ import androidx.core.content.edit
                 }
             }
 
+            val appCtx = callingActivity.applicationContext
             val result = withContext(Dispatchers.IO) {
-                inBackground(service)
+                inBackground(service, appCtx)
             }
 
             if (pd != null && pd.isShowing)

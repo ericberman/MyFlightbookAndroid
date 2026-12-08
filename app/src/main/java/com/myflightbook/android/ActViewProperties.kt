@@ -60,7 +60,7 @@ class ActViewProperties : FixedExpandableListActivity(), PropertyEdit.PropertyLi
             ActMFBForm.doAsync<CustomPropertyTypesSvc, Array<CustomPropertyType>?>(act,
                 CustomPropertyTypesSvc(),
                 getString(R.string.prgCPT),
-                { s -> s.getCustomPropertyTypes(AuthToken.m_szAuthToken, fAllowCache, act) },
+                { s, _ -> s.getCustomPropertyTypes(AuthToken.m_szAuthToken, fAllowCache, act) },
                 { _, result ->
                     if (result != null && result.isNotEmpty()) {
                         mRgcpt = result
@@ -84,7 +84,7 @@ class ActViewProperties : FixedExpandableListActivity(), PropertyEdit.PropertyLi
                 act,
                 FlightPropertiesSvc(),
                 getString(R.string.prgDeleteProp),
-                { s-> s.deletePropertyForFlight(AuthToken.m_szAuthToken, idExisting, fp.idProp, act) },
+                { s, _ -> s.deletePropertyForFlight(AuthToken.m_szAuthToken, idExisting, fp.idProp, act) },
                 { _, _ ->
                     val alNew = ArrayList<FlightProperty>()
                     for (fp2 in mrgfpIn) if (fp2.idProp != fp.idProp) alNew.add(fp2)

@@ -1,7 +1,7 @@
 /*
 	MyFlightbook for Android - provides native access to MyFlightbook
 	pilot's logbook
-    Copyright (C) 2017-2025 MyFlightbook, LLC
+    Copyright (C) 2017-2026 MyFlightbook, LLC
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -109,7 +109,7 @@ class ActNewAircraft : ActMFBForm(), View.OnClickListener, AdapterView.OnItemSel
             requireActivity(),
             AircraftSvc(),
             null,
-            { s -> s.aircraftForPrefix(AuthToken.m_szAuthToken!!, szPrefix, requireContext()) },
+            { s, ctx -> s.aircraftForPrefix(AuthToken.m_szAuthToken!!, szPrefix, ctx) },
             { _, result ->
                 if (result != null) {
                     val lst = ArrayList(listOf(*result))
@@ -127,7 +127,7 @@ class ActNewAircraft : ActMFBForm(), View.OnClickListener, AdapterView.OnItemSel
                 requireActivity(),
                 MakesandModelsSvc(),
                 getString(R.string.prgMakes),
-                { s-> s.getMakesAndModels(requireContext())},
+                { s, ctx -> s.getMakesAndModels(ctx)},
                 { _, result -> AvailableMakesAndModels = result }
             )
         }
@@ -180,8 +180,8 @@ class ActNewAircraft : ActMFBForm(), View.OnClickListener, AdapterView.OnItemSel
                                 requireActivity(),
                                 AircraftSvc(),
                                 getString(R.string.prgNewAircraft),
-                                { s ->
-                                    s.addAircraft(AuthToken.m_szAuthToken!!, ac, requireContext())
+                                { s, ctx ->
+                                    s.addAircraft(AuthToken.m_szAuthToken!!, ac, ctx)
                                 },
                                 { svc, _ ->
                                     if (svc.lastError.isNotEmpty())

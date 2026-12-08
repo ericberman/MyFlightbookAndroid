@@ -1,7 +1,7 @@
 /*
 	MyFlightbook for Android - provides native access to MyFlightbook
 	pilot's logbook
-    Copyright (C) 2017-2025 MyFlightbook, LLC
+    Copyright (C) 2017-2026 MyFlightbook, LLC
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -60,7 +60,7 @@ class ActViewTemplates : ListFragment(), OnItemClickListener {
                 requireActivity(),
                 CustomPropertyTypesSvc(),
                 getString(R.string.prgCPT),
-                {s -> s.getCustomPropertyTypes(AuthToken.m_szAuthToken, false, requireContext())},
+                {s, ctx -> s.getCustomPropertyTypes(AuthToken.m_szAuthToken, false, ctx)},
                 {
                     _, result ->
                     if (result != null) {
@@ -99,7 +99,7 @@ class ActViewTemplates : ListFragment(), OnItemClickListener {
 
         override fun getView(position: Int, vIn: View?, parent: ViewGroup): View {
             var v = vIn
-            val rt = RowType.values()[getItemViewType(position)]
+            val rt = RowType.entries[getItemViewType(position)]
             if (v == null) {
                 val vi =
                     requireActivity().getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
@@ -158,7 +158,7 @@ class ActViewTemplates : ListFragment(), OnItemClickListener {
                 Activity.MODE_PRIVATE
             )
         )
-        if (rgpt == null || rgpt.isEmpty()) refreshPropertyTypes()
+        if (rgpt.isNullOrEmpty()) refreshPropertyTypes()
 
         val a = requireActivity()
         a.onBackPressedDispatcher.addCallback(this /* lifecycle owner */) {

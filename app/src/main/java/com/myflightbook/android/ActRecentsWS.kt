@@ -337,16 +337,16 @@ class ActRecentsWS : ListFragment(), AdapterView.OnItemSelectedListener, ImageCa
                 MFBSoap(),
                 "",  // actual status will be filled in below, but don't pass null because we want to show status
                 {
-                    s ->
+                    s, ctx ->
                     val cFlights = rgle.size
                     var iFlight = 1
-                    val szFmtUploadProgress = requireContext().getString(R.string.prgSavingFlights)
+                    val szFmtUploadProgress = ctx.getString(R.string.prgSavingFlights)
                     for (le in rgle) {
                         val szStatus = String.format(szFmtUploadProgress, iFlight, cFlights)
                         s.mProgress?.notifyProgress(iFlight * 100 / cFlights, szStatus)
                         iFlight++
                         le.syncProperties() // pull in the properties for the flight.
-                        if (submitFlight(le)) {
+                        if (submitFlight(le, ctx)) {
                             mFflightsposted = true
                             le.deleteUnsubmittedFlightFromLocalDB()
                         } else {
@@ -378,7 +378,7 @@ class ActRecentsWS : ListFragment(), AdapterView.OnItemSelectedListener, ImageCa
         }
     }
 
-    private fun submitFlight(le: LogbookEntry?): Boolean {
+    private fun submitFlight(le: LogbookEntry?, ctx: Context): Boolean {
         /*
             Scenarios:
              - fForcePending is false, Regular flight, new or existing: call CommitFlightWithOptions
@@ -396,13 +396,13 @@ class ActRecentsWS : ListFragment(), AdapterView.OnItemSelectedListener, ImageCa
             check(!le.isExistingFlight()) { "Attempt to save an existing flight as a pending flight" }
             if (pf == null || pf.getPendingID().isEmpty()) {
                 val pfs = PendingFlightSvc()
-                pfs.createPendingFlight(AuthToken.m_szAuthToken, le, requireContext())
+                pfs.createPendingFlight(AuthToken.m_szAuthToken, le, ctx)
                     .also { cachedPendingFlights = it }
                 true
             } else {
                 // existing pending flight but still force pending - call updatependingflight
                 val pfs = PendingFlightSvc()
-                pfs.updatePendingFlight(AuthToken.m_szAuthToken, pf, requireContext())
+                pfs.updatePendingFlight(AuthToken.m_szAuthToken, pf, ctx)
                     .also { cachedPendingFlights = it }
                 true
             }
@@ -411,12 +411,12 @@ class ActRecentsWS : ListFragment(), AdapterView.OnItemSelectedListener, ImageCa
             // If regular flight (new or existing), or pending without a pendingID
             if (pf == null || pf.getPendingID().isEmpty()) {
                 val cf = CommitFlightSvc()
-                cf.fCommitFlightForUser(AuthToken.m_szAuthToken, le, requireContext())
+                cf.fCommitFlightForUser(AuthToken.m_szAuthToken, le, ctx)
             } else {
                 // By definition, here pf is non-null and it has a pending ID so it is a valid pending flight and we are not forcing - call commitpendingflight
                 val pfs = PendingFlightSvc()
                 val rgpf =
-                    pfs.commitPendingFlight(AuthToken.m_szAuthToken, pf, requireContext())
+                    pfs.commitPendingFlight(AuthToken.m_szAuthToken, pf, ctx)
                 cachedPendingFlights = rgpf
                 pf.szError = pfs.lastError
                 pf.szError.isEmpty() // we want to show any error
@@ -431,7 +431,7 @@ class ActRecentsWS : ListFragment(), AdapterView.OnItemSelectedListener, ImageCa
                 act,
                 RecentFlightsSvc(),
                 null,
-                { s->
+                { s, _ ->
                     val rgleQueuedAndUnsubmitted = queuedAndUnsubmittedFlights
                     if (fClearCache) clearCachedFlights()
                     val cFlightsPageSize = 15
@@ -473,7 +473,7 @@ class ActRecentsWS : ListFragment(), AdapterView.OnItemSelectedListener, ImageCa
                                     svc,
                                     getString(R.string.prgAircraft),
                                     {
-                                        s -> s.getAircraftForUser(AuthToken.m_szAuthToken, requireContext())
+                                        s, ctx -> s.getAircraftForUser(AuthToken.m_szAuthToken, ctx)
                                     },
                                     {
                                         s, result ->

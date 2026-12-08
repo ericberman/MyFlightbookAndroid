@@ -50,7 +50,7 @@ class ActVisitedAirports : ExpandableListFragment(), Invalidatable {
             ActMFBForm.doAsync<VisitedAirportSvc, Array<VisitedAirport>?>(requireActivity(),
                 VisitedAirportSvc(),
                 getString(R.string.prgVisitedAirports),
-                { s -> s.getVisitedAirportsForUser(AuthToken.m_szAuthToken, requireContext()) },
+                { s, ctx -> s.getVisitedAirportsForUser(AuthToken.m_szAuthToken, ctx) },
                 { _, result ->
                     if (result != null) {
                         visitedAirports = result

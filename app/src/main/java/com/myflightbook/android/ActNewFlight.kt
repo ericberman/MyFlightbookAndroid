@@ -150,11 +150,11 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
                 soapCall,
                 getString(R.string.prgDeletingFlight),
                 {
-                    s ->
+                    s, ctx ->
                     if (pf != null && pf.getPendingID().isNotEmpty())
-                        ActRecentsWS.cachedPendingFlights = (s as PendingFlightSvc).deletePendingFlight(AuthToken.m_szAuthToken, pf.getPendingID(), requireContext())
+                        ActRecentsWS.cachedPendingFlights = (s as PendingFlightSvc).deletePendingFlight(AuthToken.m_szAuthToken, pf.getPendingID(), ctx)
                     else
-                        (s as DeleteFlightSvc).deleteFlightForUser(AuthToken.m_szAuthToken, le.idFlight, requireContext())
+                        (s as DeleteFlightSvc).deleteFlightForUser(AuthToken.m_szAuthToken, le.idFlight, ctx)
                     s.lastError.isEmpty()
                 },
                 {
@@ -181,7 +181,7 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
                 requireActivity(),
                 if (le.fForcePending || (pf != null && pf.getPendingID().isNotEmpty())) PendingFlightSvc() else CommitFlightSvc(),
                 getString(R.string.prgSavingFlight),
-                { s -> submitFlightWorker(le, s) },
+                { s, ctx -> submitFlightWorker(le, s, ctx) },
                 { _, result ->
                     if (result!!) {
                         MFBMain.invalidateCachedTotals()
@@ -217,7 +217,7 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
         }
     }
 
-    private fun submitFlightWorker(le : LogbookEntry, s : MFBSoap) : Boolean {
+    private fun submitFlightWorker(le : LogbookEntry, s : MFBSoap, ctx : Context) : Boolean {
         /*
     Scenarios:
      - fForcePending is false, Regular flight, new or existing: call CommitFlightWithOptions
@@ -235,12 +235,12 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
             val pfs = s as PendingFlightSvc
             check(!le.isExistingFlight()) { "Attempt to save an existing flight as a pending flight" }
             if (pf == null || pf.getPendingID().isEmpty()) {
-                pfs.createPendingFlight(AuthToken.m_szAuthToken, le, requireContext())
+                pfs.createPendingFlight(AuthToken.m_szAuthToken, le, ctx)
                     .also { ActRecentsWS.cachedPendingFlights = it }
                 le.szError = pfs.lastError
             } else {
                 // existing pending flight but still force pending - call updatependingflight
-                pfs.updatePendingFlight(AuthToken.m_szAuthToken, pf, requireContext())
+                pfs.updatePendingFlight(AuthToken.m_szAuthToken, pf, ctx)
                     .also { ActRecentsWS.cachedPendingFlights = it }
                 le.szError = pfs.lastError
             }
@@ -249,13 +249,13 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
             // If regular flight (new or existing), or pending without a pendingID
             if (pf == null || pf.getPendingID().isEmpty()) {
                 val cf = s as CommitFlightSvc
-                cf.fCommitFlightForUser(AuthToken.m_szAuthToken, le, requireContext())
+                cf.fCommitFlightForUser(AuthToken.m_szAuthToken, le, ctx)
                 le.szError = cf.lastError
             } else {
                 // By definition, here pf is non-null and it has a pending ID so it is a valid pending flight and we are not forcing - call commitpendingflight
                 val pfs = s as PendingFlightSvc
                 val rgpf =
-                    pfs.commitPendingFlight(AuthToken.m_szAuthToken, pf, requireContext())
+                    pfs.commitPendingFlight(AuthToken.m_szAuthToken, pf, ctx)
                 ActRecentsWS.cachedPendingFlights = rgpf
                 pf.szError = pfs.lastError
             }
@@ -272,7 +272,7 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
                 url,
                 null,
                 {
-                    url ->
+                    url, _ ->
                     try {
                         URL(url).openStream().use { BitmapFactory.decodeStream(it) }
                     } catch (e: Exception) {
@@ -295,7 +295,7 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
                 AircraftSvc(),
                 getString(R.string.prgAircraft),
                 {
-                    s -> s.getAircraftForUser(AuthToken.m_szAuthToken, requireContext())
+                    s, ctx -> s.getAircraftForUser(AuthToken.m_szAuthToken, ctx)
                 },
                 {
                     s, result ->
@@ -917,7 +917,7 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
                 requireActivity(),
                 cfs,
                 null,
-                { s -> (s as CheckFlightSvc).checkFlight(AuthToken.m_szAuthToken, mle!!, requireContext()) },
+                { s, ctx -> (s as CheckFlightSvc).checkFlight(AuthToken.m_szAuthToken, mle!!, ctx) },
                 { svc, result ->
                     if (svc.lastError.isEmpty()) {
                         mle!!.rgIssues = result!!
@@ -1170,15 +1170,21 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
     // automatically by doAsync itself, the same way every other SOAP call in
     // this file reports errors - no manual alert() needed here.
     private fun scanFlightDeckImage(uri: android.net.Uri?, szFilename: String?) {
+        // Don't touch the fragment inside the background block (use ctx): it runs on
+        // Dispatchers.IO and can outlive the fragment, e.g. rotation or the activity being
+        // recreated after the camera returns. See doAsync.
+        val act = activity ?: return
+        val le = mle ?: return
+
         lifecycleScope.launch {
             doAsync<FlightDeckScanSvc, LogbookEntry?>(
-                requireActivity(),
+                act,
                 FlightDeckScanSvc(),
                 getString(R.string.prgScanningFlightDeck),
-                { svc ->
+                { svc, ctx ->
                     val bytes = try {
                         if (uri != null)
-                            requireActivity().contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                         else if (!szFilename.isNullOrEmpty())
                             java.io.File(szFilename).readBytes()
                         else null
@@ -1187,23 +1193,23 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
                         null
                     }
                     if (bytes == null) {
-                        svc.lastError = getString(R.string.errNoScanImage)
+                        svc.lastError = ctx.getString(R.string.errNoScanImage)
                         null
                     } else {
                         val scanResult = svc.scanFlightDeckImage(bytes)
                         if (!scanResult.success || scanResult.parsedResults.isNullOrEmpty()) {
-                            svc.lastError = scanResult.error?.ifEmpty { null } ?: getString(R.string.errNoScanImage)
+                            svc.lastError = scanResult.error?.ifEmpty { null } ?: ctx.getString(R.string.errNoScanImage)
                             null
                         } else {
                             val merged = svc.initFromScannedResult(
-                                AuthToken.m_szAuthToken, mle!!, scanResult.parsedResults, requireActivity()
+                                AuthToken.m_szAuthToken, le, scanResult.parsedResults, ctx
                             )
                             if (svc.lastError.isNotEmpty()) null else merged
                         }
                     }
                 },
                 { _, result ->
-                    if (result != null) {
+                    if (result != null && isAdded) {
                         setLogbookEntry(result)
                         setUpPropertiesForFlight()
                         toView()
@@ -2100,7 +2106,7 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
                 requireActivity(),
                 FlightPropertiesSvc(),
                 getString(R.string.prgDeleteProp),
-                { s -> s.deletePropertyForFlight(AuthToken.m_szAuthToken, fp.idFlight, fp.idProp,requireContext()) },
+                { s, ctx -> s.deletePropertyForFlight(AuthToken.m_szAuthToken, fp.idFlight, fp.idProp,ctx) },
                 { _, _ ->
                     setUpPropertiesForFlight()
                 }

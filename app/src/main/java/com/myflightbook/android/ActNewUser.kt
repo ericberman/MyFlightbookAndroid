@@ -52,7 +52,7 @@ class ActNewUser : AppCompatActivity(), View.OnClickListener {
                 CreateUserSvc(),
                 getString(R.string.prgCreatingAccount),
                 {
-                    s -> s.fCreateUser(szEmail, szPass, szFirst, szLast, szQ, szA, act)
+                    s, _ -> s.fCreateUser(szEmail, szPass, szFirst, szLast, szQ, szA, act)
                 },
                 {
                     _, result ->

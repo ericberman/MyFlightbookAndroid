@@ -83,7 +83,7 @@ class ActOptions : ActMFBForm(), OnClickListener, AdapterView.OnItemSelectedList
             doAsync<AircraftSvc, String?>(requireActivity(),
                 AircraftSvc(),
                 null,
-                { s ->
+                { s, _ ->
                     val updater: MFBSoap.MFBSoapProgressUpdate? =
                         s.mProgress // hold onto this for updates
                     updater?.notifyProgress(0, c.getString(R.string.prgAircraft))

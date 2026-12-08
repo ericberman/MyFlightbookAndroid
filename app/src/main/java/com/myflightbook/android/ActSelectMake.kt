@@ -47,7 +47,7 @@ class ActSelectMake : FixedExpandableListActivity() {
                 act,
                 MakesandModelsSvc(),
                 getString(R.string.prgMakes),
-                { s -> s.getMakesAndModels(act) },
+                { s, _ -> s.getMakesAndModels(act) },
                 { _, result ->
                     if (result == null || result.isEmpty()) {
                         alert(

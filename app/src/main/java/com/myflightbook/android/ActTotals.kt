@@ -1,7 +1,7 @@
 /*
 	MyFlightbook for Android - provides native access to MyFlightbook
 	pilot's logbook
-    Copyright (C) 2017-2025 MyFlightbook, LLC
+    Copyright (C) 2017-2026 MyFlightbook, LLC
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -86,7 +86,7 @@ class ActTotals : ListFragment(), Invalidatable, OnItemClickListener {
             TotalsSvc(),
             getString(R.string.prgTotals),
             {
-                s : TotalsSvc -> s.getTotalsForUser(AuthToken.m_szAuthToken, fq, requireContext())
+                s : TotalsSvc, ctx -> s.getTotalsForUser(AuthToken.m_szAuthToken, fq, ctx)
             },
             {
                 svc: TotalsSvc, result : Array<Totals>? ->

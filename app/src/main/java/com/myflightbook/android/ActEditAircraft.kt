@@ -49,11 +49,11 @@ class ActEditAircraft : ActMFBForm(), View.OnClickListener, DateTimeUpdate, Gall
             AircraftSvc(),
             getString(R.string.prgUpdatingAircraft),
             {
-                s : AircraftSvc -> s.updateMaintenanceForAircraft(AuthToken.m_szAuthToken, mAc, requireContext())
+                s : AircraftSvc, ctx -> s.updateMaintenanceForAircraft(AuthToken.m_szAuthToken, mAc, ctx)
                 true
             },
             {
-                    svc: AircraftSvc, _: Boolean? ->
+                svc: AircraftSvc, _: Boolean? ->
                 if (svc.lastError.isEmpty()) {
                     svc.flushCache()
                     MFBMain.invalidateCachedTotals() // could have updated maintenance, leading currency to be invalid.
@@ -72,7 +72,7 @@ class ActEditAircraft : ActMFBForm(), View.OnClickListener, DateTimeUpdate, Gall
             AircraftSvc(),
             getString(R.string.prgDeletingAircraft),
             {
-                s : AircraftSvc -> s.deleteAircraftForUser(AuthToken.m_szAuthToken, mAc!!.aircraftID, requireContext())
+                s : AircraftSvc, ctx -> s.deleteAircraftForUser(AuthToken.m_szAuthToken, mAc!!.aircraftID, ctx)
                 true
             },
             { service: AircraftSvc, _: Boolean? ->
