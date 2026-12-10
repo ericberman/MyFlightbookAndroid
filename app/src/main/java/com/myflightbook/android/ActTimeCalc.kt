@@ -41,6 +41,10 @@ class ActTimeCalc : AppCompatActivity(), View.OnClickListener {
     private val mValues = ArrayList<Double>()
     private var initialTime = 0.0
     public override fun onCreate(savedInstanceState: Bundle?) {
+        if (MFBMain.restartIfProcessWasKilled(this, savedInstanceState)) {
+            super.onCreate(null)
+            return
+        }
         super.onCreate(savedInstanceState)
         setContentView(R.layout.calctime)
         findViewById<View>(R.id.layout_root).padForSystemBars()

@@ -795,6 +795,24 @@ class MFBMain : AppCompatActivity(), OnMapsSdkInitializedCallback {
     }
 
     companion object {
+        /**
+         * When Android kills the process while a secondary activity (FragmentHostActivity, ActFlightMap, etc.) is on top,
+         * it later recreates ONLY that activity - MFBMain.onCreate never runs, so the databases, auth token, preferences,
+         * and other process-wide state it sets up are missing.  Such an activity also can't rebuild its own state, since
+         * that was handed over in memory (e.g., the flight passed via ActRecentsWS.VIEWEXISTINGFLIGHT).
+         * Secondary activities call this at the top of onCreate; if it returns true, they must call super.onCreate(null)
+         * (discarding the stale fragment state) and return immediately.  We restart the app from MFBMain instead.
+         */
+        fun restartIfProcessWasKilled(a: Activity, savedInstanceState: Bundle?): Boolean {
+            if (savedInstanceState == null || mDBHelper != null) return false
+            Log.w(MFBConstants.LOG_TAG, "${a.javaClass.simpleName} restored without MFBMain - restarting app")
+            a.startActivity(
+                Intent(a, MFBMain::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            )
+            a.finish()
+            return true
+        }
+
         private val rgNotifyDataChanged = ArrayList<Invalidatable>()
         private val rgNotifyResetAll = ArrayList<Invalidatable>()
 

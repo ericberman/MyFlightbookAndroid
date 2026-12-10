@@ -48,6 +48,10 @@ class ActWebView : AppCompatActivity() {
     // Code to enable file upload adapted from https://stackoverflow.com/questions/11724129/android-webview-file-upload.
     @SuppressLint("SetJavaScriptEnabled")
     public override fun onCreate(savedInstanceState: Bundle?) {
+        if (MFBMain.restartIfProcessWasKilled(this, savedInstanceState)) {
+            super.onCreate(null)
+            return
+        }
         super.onCreate(savedInstanceState)
         setContentView(R.layout.webview)
         findViewById<View>(R.id.layout_root).padForSystemBars()

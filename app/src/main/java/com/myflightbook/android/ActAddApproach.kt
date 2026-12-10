@@ -32,6 +32,10 @@ import java.util.*
 
 class ActAddApproach : AppCompatActivity() {
     public override fun onCreate(savedInstanceState: Bundle?) {
+        if (MFBMain.restartIfProcessWasKilled(this, savedInstanceState)) {
+            super.onCreate(null)
+            return
+        }
         super.onCreate(savedInstanceState)
         setContentView(R.layout.addapproach)
         findViewById<View>(R.id.layout_root).padForSystemBars()

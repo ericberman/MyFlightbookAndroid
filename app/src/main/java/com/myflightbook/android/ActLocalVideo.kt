@@ -30,6 +30,10 @@ import androidx.core.net.toUri
 class ActLocalVideo : AppCompatActivity() {
     private var szTempFile: String? = ""
     public override fun onCreate(savedInstanceState: Bundle?) {
+        if (MFBMain.restartIfProcessWasKilled(this, savedInstanceState)) {
+            super.onCreate(null)
+            return
+        }
         super.onCreate(savedInstanceState)
         setContentView(R.layout.localvideo)
         findViewById<View>(R.id.layout_root).padForSystemBars()

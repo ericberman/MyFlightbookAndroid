@@ -38,6 +38,10 @@ class FragmentHostActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (MFBMain.restartIfProcessWasKilled(this, savedInstanceState)) {
+            super.onCreate(null)
+            return
+        }
         super.onCreate(savedInstanceState)
         setContentView(R.layout.fragmenthost2) // <- your FrameLayout container
 

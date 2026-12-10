@@ -210,6 +210,10 @@ class ActViewProperties : FixedExpandableListActivity(), PropertyEdit.PropertyLi
     }
 
     public override fun onCreate(savedInstanceState: Bundle?) {
+        if (MFBMain.restartIfProcessWasKilled(this, savedInstanceState)) {
+            super.onCreate(null)
+            return
+        }
         super.onCreate(savedInstanceState)
         setContentView(R.layout.expandablepropertylist)
         val tvSearch = findViewById<TextView>(R.id.txtSearchProp)
