@@ -1,7 +1,7 @@
 /*
 	MyFlightbook for Android - provides native access to MyFlightbook
 	pilot's logbook
-    Copyright (C) 2019-2025 MyFlightbook, LLC
+    Copyright (C) 2019-2026 MyFlightbook, LLC
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -83,7 +83,9 @@ internal class TotalsRemoteViewsFactory(private val mContext: Context, intent: I
         val fillInIntent = Intent()
         fillInIntent.putExtras(extras)
         rv.setOnClickFillInIntent(R.id.layoutWidgetTotalsItem, fillInIntent)
-        val ti = mTotalsItmes[position]
+        // The host can call this with a position from an earlier getCount() after the list has been replaced
+        // (onDataSetChanged/onDestroy), so don't assume position is in range - an exception here kills the process.
+        val ti = mTotalsItmes.getOrNull(position) ?: return rv
         val em = if (DecimalEdit.DefaultHHMM) EditMode.HHMM else EditMode.DECIMAL
         rv.setTextColor(R.id.txtTotDescription, mContext.getColor(R.color.textColorPrimary))
         rv.setTextColor(R.id.txtTotSubDescription, mContext.getColor(R.color.textColorPrimary))
@@ -140,6 +142,8 @@ internal class TotalsRemoteViewsFactory(private val mContext: Context, intent: I
         if (AuthToken.m_szAuthToken == null || AuthToken.m_szAuthToken!!.isEmpty()) return
         val ts = TotalsSvc()
         val rgti = ts.getTotalsForUser(AuthToken.m_szAuthToken, FlightQuery(), mContext)
+        // On failure (e.g., no network) the service returns an empty array; keep showing (and caching) the last good data.
+        if (ts.lastError.isNotEmpty()) return
         mTotalsItmes = listOf(*rgti)
         val prefs = mContext.getSharedPreferences(PREF_TOTALS, Activity.MODE_PRIVATE)
         prefs.edit {

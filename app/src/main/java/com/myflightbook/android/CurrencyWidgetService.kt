@@ -1,7 +1,7 @@
 /*
 	MyFlightbook for Android - provides native access to MyFlightbook
 	pilot's logbook
-    Copyright (C) 2019-2025 MyFlightbook, LLC
+    Copyright (C) 2019-2026 MyFlightbook, LLC
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -80,7 +80,9 @@ internal class CurrencyRemoteViewsFactory(private val mContext: Context, intent:
         val fillInIntent = Intent()
         fillInIntent.putExtras(extras)
         rv.setOnClickFillInIntent(R.id.layoutWidgetCurrencyItem, fillInIntent)
-        val csi = mCurrencyItems[position]
+        // The host can call this with a position from an earlier getCount() after the list has been replaced
+        // (onDataSetChanged/onDestroy), so don't assume position is in range - an exception here kills the process.
+        val csi = mCurrencyItems.getOrNull(position) ?: return rv
         rv.setTextColor(R.id.txtCsiDiscrepancy, mContext.getColor(R.color.textColorPrimary))
         rv.setTextColor(R.id.txtCsiAttribute, mContext.getColor(R.color.textColorPrimary))
         rv.setTextViewText(R.id.txtCsiDiscrepancy, csi.discrepancy)
@@ -134,6 +136,8 @@ internal class CurrencyRemoteViewsFactory(private val mContext: Context, intent:
         if (AuthToken.m_szAuthToken == null || AuthToken.m_szAuthToken!!.isEmpty()) return
         val cs = CurrencySvc()
         val rgcsi = cs.getCurrencyForUser(AuthToken.m_szAuthToken, mContext)
+        // On failure (e.g., no network) the service returns an empty array; keep showing (and caching) the last good data.
+        if (cs.lastError.isNotEmpty()) return
         mCurrencyItems = listOf(*rgcsi)
         val prefs = mContext.getSharedPreferences(PREF_CURRENCY, Activity.MODE_PRIVATE)
         prefs.edit {
