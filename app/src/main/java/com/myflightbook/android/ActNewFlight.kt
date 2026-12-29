@@ -1994,11 +1994,14 @@ class ActNewFlight : ActMFBForm(), View.OnClickListener, ListenerFragmentDelegat
     }
 
     override fun newImage(mfbii: MFBImageInfo?) {
-        Log.w(
-            MFBConstants.LOG_TAG,
-            String.format("newImage called. m_le is %s", if (mle == null) "null" else "not null")
-        )
-        mle!!.addImageForflight(mfbii!!)
+        // The image is processed asynchronously after the camera/picker returns, so the flight can be gone by the
+        // time it completes (e.g., deleted, or the fragment recreated); drop the image rather than crash.
+        val le = mle
+        if (le == null || mfbii == null) {
+            Log.w(MFBConstants.LOG_TAG, "newImage called with no flight (mle is null) - image discarded")
+            return
+        }
+        le.addImageForflight(mfbii)
     }
 
     override fun refreshGallery() {

@@ -121,7 +121,7 @@ import androidx.core.content.edit
                 },
                 {
                     _, result ->
-                    if (result != null) {
+                    if (result != null && isAdded) {
                         gs.newImage(result)
                         gs.refreshGallery()
                     }
