@@ -41,6 +41,11 @@
         <uses-library
             android:name="com.google.android.maps"
             android:required="false" />
+        <!-- Some Google Play services Maps modules still reference the Apache HTTP client, which was removed from
+             the boot classpath in Android 9; without this they crash with NoClassDefFoundError: org/apache/http/ProtocolVersion. -->
+        <uses-library
+            android:name="org.apache.http.legacy"
+            android:required="false" />
 
         <activity
             android:name=".MFBMain"
